@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useLocale, useTranslations } from "next-intl";
+import { useIsDesktopRuntime } from "@/lib/desktop/useIsDesktopRuntime";
 import { resolveFacultyPresetIdFromEnv } from "masarx-shared";
 import { logger } from "@/lib/logger";
 
@@ -68,6 +69,13 @@ export const AppNav = memo(function AppNav() {
 
   const router = useRouter();
   const pathname = usePathname();
+
+  // Owner request 2026-11-29: the Downloads entry point is meaningless
+  // inside the Electron shell (the app IS the download), so the item is
+  // filtered out below. useIsDesktopRuntime is hydration-safe — it flips
+  // one frame after mount, the same accepted pattern as every other
+  // desktop-gated surface (banner, footer, PWA prompts).
+  const isDesktop = useIsDesktopRuntime();
 
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null!);
   const mobileBackdropRef = useRef<HTMLDivElement>(null!);
@@ -378,6 +386,10 @@ export const AppNav = memo(function AppNav() {
     },
   ] as const;
 
+  const visibleNavItems = isDesktop
+    ? primaryNavItems.filter((item) => item.key !== "downloads")
+    : primaryNavItems;
+
   return (
     <Fragment>
       <SecretAccessGate
@@ -393,7 +405,7 @@ export const AppNav = memo(function AppNav() {
         isMounted={isMounted}
         expanded={sidenavExpanded}
         onLogoActivate={() => registerLogoClick(toggleSidenav)}
-        items={primaryNavItems}
+        items={visibleNavItems}
         trwVisible={isTRWVisible}
         currentPage={currentPage}
         loading={loading}
@@ -446,7 +458,7 @@ export const AppNav = memo(function AppNav() {
           isMobileMenuOpen={isMobileMenuOpen}
           setIsMobileMenuOpen={setIsMobileMenuOpen}
           mobileBackdropRef={mobileBackdropRef}
-          primaryNavItems={primaryNavItems}
+          primaryNavItems={visibleNavItems}
           handleNavigate={handleNavigate}
           isTRWVisible={isTRWVisible}
           currentPage={currentPage}
