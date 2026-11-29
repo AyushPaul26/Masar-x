@@ -1,12 +1,16 @@
 "use client";
 
-import { BookOpen, Globe } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, ChevronDown, Globe, PanelLeftClose } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { DynamicLogo } from "@/components/DynamicLogo";
 import { UserMenu } from "@/components/header/UserMenu";
+import { useZaneSidebar } from "@/contexts/ZaneSidebarContext";
 import { SettingsMenu } from "./SettingsMenu";
 import { FacultyBadge } from "./FacultyBadge";
 import { NAV_ICONS } from "./navIcons";
+import { ZaneNavSubmenu } from "./ZaneNavSubmenu";
 
 interface NavItem {
   key: string;
@@ -24,6 +28,8 @@ interface SideNavProps {
    * clicks = the secret access gate), exactly like the old header logo.
    */
   onLogoActivate: () => void;
+  /** Immediate collapse handler for the explicit expanded-header collapse button. */
+  onCollapse?: () => void;
   items: readonly NavItem[];
   trwVisible: boolean;
   currentPage: string;
@@ -54,6 +60,7 @@ export function SideNav({
   isMounted,
   expanded,
   onLogoActivate,
+  onCollapse,
   items,
   trwVisible,
   currentPage,
@@ -68,6 +75,16 @@ export function SideNav({
   tMobileNav,
   facultyName,
 }: SideNavProps) {
+  const zane = useZaneSidebar();
+  const tAssistant = useTranslations("aiAssistant");
+  const [zaneChatsOpen, setZaneChatsOpen] = useState(true);
+
+  useEffect(() => {
+    if (zane.isAssistantActive) {
+      setZaneChatsOpen(true);
+    }
+  }, [zane.isAssistantActive]);
+
   const itemButtonClass = (active: boolean) =>
     `group flex shrink-0 items-center gap-3 rounded-xl text-sm font-bold transition-colors focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] ${
       expanded ? "w-full px-3 py-2.5" : "h-11 w-11 justify-center"
@@ -84,28 +101,61 @@ export function SideNav({
         expanded ? "w-60" : "w-16"
       }`}
     >
-      {/* The logo itself is the expand/collapse toggle (no burger icon). */}
+      {/* Collapsed: the mark logo is the expand toggle. Expanded: lockup +
+          faculty chip + an explicit PanelLeftClose collapse button — the logo
+          button stays the aria-expanded toggle in BOTH states and is
+          addressed in e2e via data-testid="sidenav-logo-toggle" (the settings
+          gear's own aria-expanded never collides with it). */}
       <div
         className={`flex h-16 shrink-0 items-center border-b border-slate-200/60 dark:border-slate-800/60 ${
-          expanded && facultyName ? "justify-center gap-2 px-1" : "justify-center"
+          expanded ? "justify-between gap-2 px-3" : "justify-center"
         }`}
       >
-        <button
-          type="button"
-          onClick={onLogoActivate}
-          data-testid="sidenav-logo-toggle"
-          aria-expanded={expanded}
-          aria-label={expanded ? tNav("collapseSidebar") : tNav("expandSidebar")}
-          className="flex h-11 items-center justify-center rounded-xl px-1 hover:bg-slate-100 dark:hover:bg-white/5 focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6]"
-        >
-          {expanded ? (
-            <DynamicLogo
-              width={116}
-              height={40}
-              className="object-contain h-9 w-auto"
-              priority
-            />
-          ) : (
+        {expanded ? (
+          <>
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={onLogoActivate}
+                data-testid="sidenav-logo-toggle"
+                aria-expanded={true}
+                aria-label={tMobileNav("brand")}
+                className="flex h-11 items-center justify-center rounded-xl px-1 hover:bg-slate-100 dark:hover:bg-white/5 focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6]"
+              >
+                <DynamicLogo
+                  width={116}
+                  height={40}
+                  className="object-contain h-9 w-auto"
+                  priority
+                />
+              </button>
+              {/* #277 — the faculty chip rides only in the expanded rail; the
+                  collapsed 64px rail and core branding render exactly as
+                  before. */}
+              <FacultyBadge facultyName={facultyName ?? null} />
+            </div>
+            <button
+              type="button"
+              onClick={onCollapse ?? onLogoActivate}
+              aria-label={tNav("collapseSidebar")}
+              title={tNav("collapseSidebar")}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6]"
+            >
+              <PanelLeftClose
+                className="h-4 w-4 rtl:scale-x-[-1]"
+                aria-hidden="true"
+              />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={onLogoActivate}
+            data-testid="sidenav-logo-toggle"
+            aria-expanded={false}
+            aria-label={tNav("expandSidebar")}
+            className="flex h-11 items-center justify-center rounded-xl px-1 hover:bg-slate-100 dark:hover:bg-white/5 focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6]"
+          >
             <DynamicLogo
               variant="mark"
               width={32}
@@ -113,11 +163,8 @@ export function SideNav({
               className="object-contain w-8 h-8"
               priority
             />
-          )}
-        </button>
-        {/* #277 — the faculty chip rides only in the expanded rail; the
-            collapsed 64px rail and core branding render exactly as before. */}
-        {expanded && <FacultyBadge facultyName={facultyName ?? null} />}
+          </button>
+        )}
       </div>
 
       <nav
@@ -127,6 +174,71 @@ export function SideNav({
         {items.map((item) => {
           const active = isMounted && item.isActive();
           const Icon = NAV_ICONS[item.key] ?? BookOpen;
+          const isAssistantItem = item.key === "assistant";
+          const showZaneStatusDot = isAssistantItem && zane.isAssistantActive;
+          const showZaneAccordion =
+            isAssistantItem && expanded && zane.isAssistantActive;
+
+          const iconEl = (
+            <span className="relative inline-flex shrink-0">
+              <Icon className="w-5 h-5 shrink-0" aria-hidden />
+              {showZaneStatusDot && (
+                <span
+                  data-testid="zane-sidenav-status-dot"
+                  className={`absolute -top-0.5 -end-0.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-950 ${
+                    zane.status === "working"
+                      ? "bg-cyan-400 animate-pulse"
+                      : "bg-emerald-500"
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+            </span>
+          );
+
+          if (showZaneAccordion) {
+            return (
+              <div key={item.key} className="flex flex-col">
+                <div className="flex w-full items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(item.page)}
+                    aria-current={active ? "page" : undefined}
+                    className={`group flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition-colors focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] ${
+                      active
+                        ? "bg-brand-blue/10 text-brand-blue dark:text-cyan-400"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    {iconEl}
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZaneChatsOpen((prev) => !prev)}
+                    aria-expanded={zaneChatsOpen}
+                    aria-label={tAssistant("toggleZaneChats")}
+                    title={tAssistant("toggleZaneChats")}
+                    className="flex h-9 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6]"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        zaneChatsOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+
+                {zaneChatsOpen && (
+                  <div className="mt-1 ms-3 border-s border-slate-200/80 ps-2.5 pe-0.5 py-1 dark:border-slate-800/80">
+                    <ZaneNavSubmenu />
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           return (
             <button
               key={item.key}
@@ -137,7 +249,7 @@ export function SideNav({
               aria-label={expanded ? undefined : item.label}
               className={itemButtonClass(active)}
             >
-              <Icon className="w-5 h-5 shrink-0" aria-hidden />
+              {iconEl}
               {expanded && <span className="truncate">{item.label}</span>}
               {expanded && active && (
                 <span
